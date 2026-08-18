@@ -1,0 +1,11 @@
+<xml>
+	name:agents
+	<DaemonAgent>
+        <componentLookup>
+            <Component>
+				type:HarmonyMod.HarmonyBootstrapComponent, HarmonyMod
+				recordID:1f6a3b3c-2e1a-4e6a-9c2d-7a6b1e9f0a11
+			</Component>
+        </componentLookup>
+    </DaemonAgent>
+</xml>
