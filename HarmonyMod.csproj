@@ -17,7 +17,11 @@
         <NoWarn>CS1591;CA2255</NoWarn>
     </PropertyGroup>
     <PropertyGroup>
-        <OutputPath>/home/alex/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Starmancer/StarData/Mods/0HarmonyMod</OutputPath>
+        <DepsBasePath Condition="'$(DepsBasePath)'==''">.deps\refs</DepsBasePath>
+        <OutputBasePath Condition="'$(OutputBasePath)'==''">dist</OutputBasePath>
+    </PropertyGroup>
+    <PropertyGroup>
+        <OutputPath>$(OutputBasePath)/0HarmonyMod</OutputPath>
         <DebugType>portable</DebugType>
         <DebugSymbols>true</DebugSymbols>
     </PropertyGroup>
@@ -41,19 +45,19 @@
         </PackageReference>
 
         <Reference Include="Assembly-CSharp">
-            <HintPath>/home/alex/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Starmancer/Starmancer_Data/Managed/Assembly-CSharp.dll</HintPath>
+            <HintPath>$(DepsBasePath)/game/Assembly-CSharp.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.CoreModule">
-            <HintPath>/home/alex/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Starmancer/Starmancer_Data/Managed/UnityEngine.CoreModule.dll</HintPath>
+            <HintPath>$(DepsBasePath)/game/UnityEngine.CoreModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="StarmancerMod">
-            <HintPath>/home/alex/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Starmancer/Starmancer_Data/Managed/StarmancerMod.dll</HintPath>
+            <HintPath>$(DepsBasePath)/game/StarmancerMod.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="Unity.TextMeshPro">
-            <HintPath>/home/alex/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Starmancer/Starmancer_Data/Managed/Unity.TextMeshPro.dll</HintPath>
+            <HintPath>$(DepsBasePath)/game/Unity.TextMeshPro.dll</HintPath>
             <Private>false</Private>
         </Reference>
     </ItemGroup>
