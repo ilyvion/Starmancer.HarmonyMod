@@ -1,0 +1,151 @@
+name: Release Mod Workflow
+description: >
+    This workflow downloads a built Starmancer mod artifact and prepares it for release,
+    including creating a GitHub release.
+
+on:
+    workflow_call:
+        inputs:
+            artifact_name:
+                type: "string"
+                description: "Name of the artifact uploaded in the build step"
+                required: true
+            mod_name:
+                type: "string"
+                description: "Name of the mod (used for artifact names)"
+                required: true
+            create_release:
+                type: "boolean"
+                description: "Whether to create a GitHub release"
+                default: true
+                required: false
+
+jobs:
+    release:
+        name: Release
+        runs-on: ubuntu-latest
+        steps:
+            - name: Generate Variables
+              id: variables
+              shell: bash
+              run: |
+                  echo "mod_path=./${{ inputs.mod_name }}" >> $GITHUB_OUTPUT
+                  echo "version=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_OUTPUT
+                  echo "no_prefix_version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+                  echo "asset_path=./${{ inputs.mod_name }}-${GITHUB_REF/refs\/tags\//}.zip" >> $GITHUB_OUTPUT
+
+            - name: Verify Release Tag Is Signed
+              shell: bash
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  TAG_NAME: ${{ steps.variables.outputs.version }}
+              run: |
+                  ref_json=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG_NAME")
+                  object_type=$(echo "$ref_json" | jq -r '.object.type')
+                  object_sha=$(echo "$ref_json" | jq -r '.object.sha')
+
+                  if [ "$object_type" != "tag" ]; then
+                    echo "::error::Tag '$TAG_NAME' is a lightweight tag (not annotated), so it cannot be signed. Releases must be created from a signed tag."
+                    exit 1
+                  fi
+
+                  tag_json=$(gh api "repos/${{ github.repository }}/git/tags/$object_sha")
+                  verified=$(echo "$tag_json" | jq -r '.verification.verified')
+
+                  if [ "$verified" != "true" ]; then
+                    reason=$(echo "$tag_json" | jq -r '.verification.reason')
+                    echo "::error::Tag '$TAG_NAME' is not signed or its signature could not be verified (reason: $reason)."
+                    exit 1
+                  fi
+
+                  echo "Tag '$TAG_NAME' signature verified."
+
+            - name: Create Mod Folder
+              shell: bash
+              run: mkdir -p ${{ steps.variables.outputs.mod_path }}
+
+            - name: Download Mod Artifacts from Build Step
+              uses: actions/download-artifact@v8
+              with:
+                  name: ${{ inputs.artifact_name }}
+                  path: ${{ steps.variables.outputs.mod_path }}
+
+            # We do this step to avoid a "zip bomb" as the zip from the build step
+            # has the mod files at the root level, which is not what users generally want.
+            - name: Zip Mod
+              shell: bash
+              run: zip -r ${{ steps.variables.outputs.asset_path }} ${{ steps.variables.outputs.mod_path }}/*
+
+            - name: Get Changelog Entry
+              id: changelog_reader
+              uses: mindsers/changelog-reader-action@v2
+              with:
+                  version: ${{ steps.variables.outputs.no_prefix_version }}
+                  path: ${{ steps.variables.outputs.mod_path }}/CHANGELOG.md
+
+            - name: Add Release Notes to Job Summary
+              shell: bash
+              env:
+                  CHANGELOG_CONTENT: ${{ steps.changelog_reader.outputs.changes }}
+                  VERSION: ${{ steps.variables.outputs.version }}
+              run: |
+                  # Discord has a 2000-character-per-message limit, so the release notes are
+                  # greedily packed into chunks that stay under that limit, separated by "---".
+                  # Each chunk can then be pasted as a separate Discord message.
+                  discord_limit=2000
+
+                  header="**Updated $(date +%Y-%m-%d)** (${VERSION})"
+                  subheader="Release notes:"
+
+                  mapfile -t body_lines < <(echo "$CHANGELOG_CONTENT" | sed -E 's/^### (.*)$/**\1**/')
+
+                  all_lines=("$header" "$subheader" "")
+                  all_lines+=("${body_lines[@]}")
+
+                  chunk=""
+                  first_chunk=true
+
+                  flush() {
+                    if [ "$first_chunk" = true ]; then
+                      first_chunk=false
+                    else
+                      echo
+                      echo "---"
+                      echo
+                    fi
+                    echo "$chunk"
+                  }
+
+                  {
+                    for line in "${all_lines[@]}"; do
+                      if [ -z "$chunk" ]; then
+                        candidate="$line"
+                      else
+                        candidate="$chunk"$'\n'"$line"
+                      fi
+                      if [ "${#candidate}" -gt "$discord_limit" ] && [ -n "$chunk" ]; then
+                        flush
+                        chunk="$line"
+                      else
+                        chunk="$candidate"
+                      fi
+                    done
+
+                    if [ -n "$chunk" ]; then
+                      flush
+                    fi
+                  } >> "$GITHUB_STEP_SUMMARY"
+
+            - name: Create Release
+              if: ${{ inputs.create_release }}
+              id: create_release
+              uses: softprops/action-gh-release@v2
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              with:
+                  tag_name: ${{ steps.variables.outputs.version }}
+                  name: Release ${{ steps.variables.outputs.version }}
+                  body: ${{ steps.changelog_reader.outputs.changes }}
+                  draft: false
+                  prerelease: false
+                  files: ${{ steps.variables.outputs.asset_path }}

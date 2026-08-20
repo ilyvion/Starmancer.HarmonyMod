@@ -1,0 +1,30 @@
+name: Release
+
+on:
+    push:
+        tags:
+            # This will only run the release workflow when it's tagged with a version
+            # tag.
+            - "v*"
+
+jobs:
+    build:
+        uses: ./.github/workflows/build_mod.yml
+        with:
+            mod_name: "HarmonyMod"
+            artifact_suffix: Release
+            output_path: "dist/0HarmonyMod"
+            license_files: |-
+                LICENSE
+                LICENSE.Apache-2.0
+                LICENSE.MIT
+
+    release:
+        permissions:
+            contents: write
+        needs: build
+        uses: ./.github/workflows/release_mod.yml
+        secrets: inherit
+        with:
+            artifact_name: ${{ needs.build.outputs.artifact_name }}
+            mod_name: "HarmonyMod"

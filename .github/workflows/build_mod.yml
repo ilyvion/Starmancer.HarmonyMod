@@ -1,0 +1,104 @@
+name: Build Mod Workflow
+description: This workflow builds a Starmancer mod and prepares it for release, including uploading to GitHub artifacts.
+
+on:
+    workflow_call:
+        inputs:
+            mod_name:
+                type: "string"
+                description: "Name of the mod (used for project and artifact names)"
+                required: true
+            artifact_suffix:
+                required: true
+                description: "Suffix for the artifact name (e.g., 'Release' or '$ {{ github.sha }}')"
+                type: string
+            solution_configuration:
+                type: "string"
+                description: "Solution configuration to build"
+                default: "Release"
+                required: false
+            license_files:
+                type: "string"
+                description: "List of license files to include in the artifact, separated by space (e.g., 'LICENSE.txt LICENSE.md')"
+                default: "LICENSE"
+                required: false
+            extra_files:
+                type: "string"
+                description: "List of extra files to include in the artifact, separated by space (e.g., 'README.md CHANGELOG.md')"
+                default: ""
+                required: false
+            output_path:
+                type: "string"
+                description: "Path to the csproj's build output directory (its OutputPath), relative to the repo root (e.g. 'dist/0HarmonyMod')"
+                required: true
+        outputs:
+            artifact_name:
+                description: "Name of the artifact uploaded"
+                value: ${{ inputs.mod_name }}-${{ inputs.artifact_suffix }}
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout Repository
+              uses: actions/checkout@v7
+
+            - name: Post-Checkout Repository Hook
+              uses: ./.github/build_hooks/post_checkout_hook
+              if: ${{ hashFiles('./.github/build_hooks/post_checkout_hook/action.yml') != '' }}
+
+            - name: Pre-Setup Dotnet Hook
+              uses: ./.github/build_hooks/pre_setup_dotnet_hook
+              if: ${{ hashFiles('./.github/build_hooks/pre_setup_dotnet_hook/action.yml') != '' }}
+
+            - name: Setup Dotnet
+              uses: actions/setup-dotnet@v6
+              with:
+                  dotnet-version: 10.0.x
+
+            - name: Post-Setup Dotnet Hook
+              uses: ./.github/build_hooks/post_setup_dotnet_hook
+              if: ${{ hashFiles('./.github/build_hooks/post_setup_dotnet_hook/action.yml') != '' }}
+
+            - name: Pre-Build Mod Hook
+              uses: ./.github/build_hooks/pre_build_mod_hook
+              if: ${{ hashFiles('./.github/build_hooks/pre_build_mod_hook/action.yml') != '' }}
+
+            - name: Build Mod
+              shell: bash
+              run: |
+                  dotnet build \
+                  --configuration "${{ inputs.solution_configuration }}" \
+                  "${{ inputs.mod_name }}.csproj"
+
+            - name: Post-Build Mod Hook
+              uses: ./.github/build_hooks/post_build_mod_hook
+              if: ${{ hashFiles('./.github/build_hooks/post_build_mod_hook/action.yml') != '' }}
+
+            - name: Stage Extra Files
+              shell: bash
+              env:
+                  EXTRA_FILES: ${{ inputs.extra_files }}
+                  LICENSE_FILES: ${{ inputs.license_files }}
+                  OUTPUT_PATH: ${{ inputs.output_path }}
+              run: |
+                  mkdir -p "$OUTPUT_PATH"
+                  for f in $EXTRA_FILES $LICENSE_FILES README.md CHANGELOG.md; do
+                    cp -r "$f" "$OUTPUT_PATH/"
+                  done
+
+            - name: Pre-Upload Mod Artifacts Hook
+              uses: ./.github/build_hooks/pre_upload_mod_artifacts_hook
+              if: ${{ hashFiles('./.github/build_hooks/pre_upload_mod_artifacts_hook/action.yml') != '' }}
+
+            - name: Upload Mod Artifacts
+              uses: actions/upload-artifact@v7
+              with:
+                  name: ${{ inputs.mod_name }}-${{ inputs.artifact_suffix }}
+                  path: |
+                      ${{ inputs.output_path }}/
+                      !**/.*
+
+            - name: Post-Upload Mod Artifacts Hook
+              uses: ./.github/build_hooks/post_upload_mod_artifacts_hook
+              if: ${{ hashFiles('./.github/build_hooks/post_upload_mod_artifacts_hook/action.yml') != '' }}
