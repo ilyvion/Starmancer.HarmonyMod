@@ -4,6 +4,9 @@ HarmonyMod is a bootstrap mod for [Starmancer](https://store.steampowered.com/ap
 
 ## Installation
 
+> [!TIP]
+> Not sure where your `Starmancer` directory is? In Steam, go to your Library, right-click Starmancer, and choose **Manage > Browse Local Files**. This opens the `Starmancer` directory referenced in the steps below.
+
 1. Download the Unity 2022.3.44 reference assemblies from <https://unity.bepinex.dev/corlibs/2022.3.44.zip>. These are needed for running external managed code (like this mod) for this version of Unity; the assemblies shipped with the game have been [stripped, which causes issues for modders](https://hackmd.io/@ghorsington/rJuLdZTzK).
 2. Extract the zip's contents into `Starmancer/Starmancer_Data/Managed`, overwriting any existing files.
 3. Download the latest release of this mod from the **Releases** section.
@@ -13,7 +16,10 @@ HarmonyMod is a bootstrap mod for [Starmancer](https://store.steampowered.com/ap
 
 ![HarmonyMod loaded](mod_loaded.png)
 
-If a mod fails to load, check the game's log for `HarmonyMod:` messages — patching and initialization failures are caught and logged there instead of crashing the game.
+> [!TIP]
+> Not sure where `Player.log` is? Consult the [Unity docs](https://docs.unity3d.com/2022.3/Documentation/Manual/LogFiles.html)'s "Player-related log locations" to locate the Player.log on your operating system. Substitute `Ominux Games/Starmancer` for the documentation's `CompanyName/ProductName`.
+
+If a mod fails to load, check the game's Player.log for `HarmonyMod:` messages — patching and initialization failures are caught and logged there instead of crashing the game.
 
 ## License
 
